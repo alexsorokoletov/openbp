@@ -1,0 +1,122 @@
+{
+  "source": "synthetic",
+  "note": "Made by protocol/tools/MakeFixtures.swift from the spec. Not a device capture.",
+  "cases": [
+    {
+      "name": "mmHg, all fields",
+      "hex": "1e800052006100ea070b17080f2a4300010500",
+      "expected": {
+        "unit": "mmHg",
+        "systolic": 128,
+        "diastolic": 82,
+        "map": 97,
+        "timestamp": "2026-11-23T08:15:42",
+        "pulse": 67,
+        "userId": 1,
+        "status": {
+          "bodyMovement": true,
+          "cuffTooLoose": false,
+          "irregularPulse": true,
+          "pulseRange": "inRange",
+          "improperPosition": false
+        }
+      }
+    },
+    {
+      "name": "mmHg, no optional fields",
+      "hex": "00780050005d00",
+      "expected": {
+        "unit": "mmHg",
+        "systolic": 120,
+        "diastolic": 80,
+        "map": 93,
+        "timestamp": null,
+        "pulse": null,
+        "userId": null,
+        "status": null
+      }
+    },
+    {
+      "name": "kPa with exponent -1 converts to mmHg",
+      "hex": "07abf06df082f0ea070b17080f2a4600",
+      "expected": {
+        "unit": "kPa",
+        "systolic": 128,
+        "diastolic": 82,
+        "map": 98,
+        "timestamp": "2026-11-23T08:15:42",
+        "pulse": 70,
+        "userId": null,
+        "status": null
+      }
+    },
+    {
+      "name": "pulse NaN is no value",
+      "hex": "0476004c005a00ff07",
+      "expected": {
+        "unit": "mmHg",
+        "systolic": 118,
+        "diastolic": 76,
+        "map": 90,
+        "timestamp": null,
+        "pulse": null,
+        "userId": null,
+        "status": null
+      }
+    },
+    {
+      "name": "MAP NRes is no value; unknown user 0xFF",
+      "hex": "0876004c000008ff",
+      "expected": {
+        "unit": "mmHg",
+        "systolic": 118,
+        "diastolic": 76,
+        "map": null,
+        "timestamp": null,
+        "pulse": null,
+        "userId": null,
+        "status": null
+      }
+    },
+    {
+      "name": "pulse above range",
+      "hex": "1076004c005a000800",
+      "expected": {
+        "unit": "mmHg",
+        "systolic": 118,
+        "diastolic": 76,
+        "map": 90,
+        "timestamp": null,
+        "pulse": null,
+        "userId": null,
+        "status": {
+          "bodyMovement": false,
+          "cuffTooLoose": false,
+          "irregularPulse": false,
+          "pulseRange": "aboveUpper",
+          "improperPosition": false
+        }
+      }
+    },
+    {
+      "name": "zero year means unknown timestamp",
+      "hex": "0276004c005a0000000000000000",
+      "expected": {
+        "unit": "mmHg",
+        "systolic": 118,
+        "diastolic": 76,
+        "map": 90,
+        "timestamp": null,
+        "pulse": null,
+        "userId": null,
+        "status": null
+      }
+    },
+    {
+      "name": "truncated packet is rejected",
+      "hex": "0676004c00",
+      "expected": null,
+      "error": "truncated"
+    }
+  ]
+}

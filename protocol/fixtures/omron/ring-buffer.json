@@ -1,0 +1,77 @@
+{
+  "source": "synthetic",
+  "note": "Made by protocol/tools/MakeFixtures.swift from the spec. Not a device capture.",
+  "cases": [
+    {
+      "userStart": 684,
+      "recordsPerUser": 100,
+      "nextWriteSlot": 10,
+      "unread": 3,
+      "expected": [
+        {
+          "address": 782,
+          "size": 42
+        }
+      ]
+    },
+    {
+      "userStart": 684,
+      "recordsPerUser": 100,
+      "nextWriteSlot": 10,
+      "unread": 10,
+      "expected": [
+        {
+          "address": 684,
+          "size": 140
+        }
+      ]
+    },
+    {
+      "userStart": 684,
+      "recordsPerUser": 100,
+      "nextWriteSlot": 2,
+      "unread": 5,
+      "expected": [
+        {
+          "address": 684,
+          "size": 28
+        },
+        {
+          "address": 2042,
+          "size": 42
+        }
+      ]
+    },
+    {
+      "userStart": 684,
+      "recordsPerUser": 100,
+      "nextWriteSlot": 0,
+      "unread": 4,
+      "expected": [
+        {
+          "address": 2028,
+          "size": 56
+        }
+      ]
+    },
+    {
+      "userStart": 684,
+      "recordsPerUser": 100,
+      "nextWriteSlot": 0,
+      "unread": 100,
+      "expected": [
+        {
+          "address": 684,
+          "size": 1400
+        }
+      ]
+    },
+    {
+      "userStart": 684,
+      "recordsPerUser": 100,
+      "nextWriteSlot": 50,
+      "unread": 0,
+      "expected": []
+    }
+  ]
+}

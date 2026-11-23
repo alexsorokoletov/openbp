@@ -1,0 +1,70 @@
+{
+  "source": "synthetic",
+  "note": "Made by protocol/tools/MakeFixtures.swift from the spec. Not a device capture.",
+  "tx": [
+    {
+      "name": "start session",
+      "hex": "0800000000100018"
+    },
+    {
+      "name": "end session",
+      "hex": "080f000000000007"
+    },
+    {
+      "name": "read 0x38 at 0x02ac",
+      "command": {
+        "op": "read",
+        "address": 684,
+        "size": 56
+      },
+      "hex": "08010002ac38009f"
+    },
+    {
+      "name": "write 10 bytes at 0x029a",
+      "command": {
+        "op": "write",
+        "address": 666,
+        "data": "00010203040506070809"
+      },
+      "hex": "1201c0029a0a000102030405060708090040",
+      "chunks": [
+        "1201c0029a0a00010203040506070809",
+        "0040"
+      ]
+    }
+  ],
+  "rx": [
+    {
+      "name": "read reply, 64 bytes over 4 channels",
+      "chunks": [
+        "40810002ac3852671a432ee803ea0000",
+        "00000000ffffffffffffffffffffffff",
+        "ffffffffffffffffffffffffffffffff",
+        "ffffffffffffffffffffffffffff0014"
+      ],
+      "expected": {
+        "type": "8100",
+        "address": 684,
+        "data": "52671a432ee803ea000000000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      }
+    },
+    {
+      "name": "end session reply OK",
+      "chunks": [
+        "088f000000000087"
+      ],
+      "expected": {
+        "type": "8f00",
+        "address": 0,
+        "status": 0
+      }
+    },
+    {
+      "name": "bad checksum is rejected",
+      "chunks": [
+        "0c810002ac04010203040022"
+      ],
+      "error": "checksum"
+    }
+  ]
+}
