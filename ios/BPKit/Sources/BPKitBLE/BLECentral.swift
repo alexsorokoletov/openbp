@@ -52,18 +52,22 @@ public final class BLECentral: NSObject, CBCentralManagerDelegate, @unchecked Se
         try await pending.value(timeout: timeout, label: "Bluetooth power on")
     }
 
+    private var scanAllowsDuplicates = false
+
     /// Scans until the stream is cancelled. `services` nil scans for everything.
-    public func scan(services: [CBUUID]? = nil) -> AsyncStream<DiscoveredPeripheral> {
+    /// `allowDuplicates`: report every advertisement (to know when a device stops and starts advertising again).
+    public func scan(services: [CBUUID]? = nil, allowDuplicates: Bool = false) -> AsyncStream<DiscoveredPeripheral> {
         let id = UUID()
         return AsyncStream { continuation in
             queue.async {
                 let old = self.scanContinuation
                 self.scanID = id
                 self.scanServices = services
+                self.scanAllowsDuplicates = allowDuplicates
                 self.scanContinuation = continuation
                 old?.finish()
                 self.manager.scanForPeripherals(withServices: services,
-                                                options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
+                                                options: [CBCentralManagerScanOptionAllowDuplicatesKey: allowDuplicates])
             }
             continuation.onTermination = { [weak self] _ in
                 guard let self else { return }
@@ -75,6 +79,11 @@ public final class BLECentral: NSObject, CBCentralManagerDelegate, @unchecked Se
                 }
             }
         }
+    }
+
+    /// A peripheral this app has seen before (by its iOS identifier), without scanning. Nil if iOS forgot it.
+    public func knownPeripheral(_ id: UUID) -> CBPeripheral? {
+        queue.sync { manager.retrievePeripherals(withIdentifiers: [id]).first }
     }
 
     public func connect(_ peripheral: CBPeripheral, timeout: TimeInterval = 15) async throws -> BLEPeripheral {
@@ -123,7 +132,7 @@ public final class BLECentral: NSObject, CBCentralManagerDelegate, @unchecked Se
             // CoreBluetooth stops scanning when power goes off. Restart an open scan when power returns.
             if scanContinuation != nil {
                 central.scanForPeripherals(withServices: scanServices,
-                                           options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
+                                           options: [CBCentralManagerScanOptionAllowDuplicatesKey: scanAllowsDuplicates])
             }
         case .unauthorized, .unsupported, .poweredOff:
             powerWaiters.forEach { $0.resolve(.failure(BLEError.notPoweredOn("\(central.state.rawValue)"))) }

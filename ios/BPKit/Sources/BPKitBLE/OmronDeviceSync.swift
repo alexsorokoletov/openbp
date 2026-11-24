@@ -18,14 +18,27 @@ public struct OmronSyncResult: Sendable {
     public var clock: ClockReport
 }
 
+/// Steps of a sync, for a progress checklist.
+public enum SyncStep: Sendable, Equatable {
+    case connected
+    case unlocked
+    case paired
+    case reading(done: Int, total: Int)
+    case clockChecked
+}
+
 public enum OmronDeviceSync {
+    public typealias StepHandler = @Sendable (SyncStep) -> Void
+
     /// First-time setup. The device must be in pairing mode. Sets the clocks after pairing.
     /// - Parameter writeOmronClock: false when the model was not detected from the device (only read the clock then:
     ///   writing settings memory of the wrong model could change an unknown setting).
     public static func pair(_ p: BLEPeripheral, model: OmronModel, key: [UInt8], now: LocalDateTime,
                             writeOmronClock: Bool, keyRetryDelay: Duration = .seconds(1),
+                            onStep: StepHandler? = nil,
                             onTraffic: CoreBluetoothOmronLink.TrafficHandler? = nil) async throws -> ClockReport {
         _ = try await p.discoverAll()
+        onStep?(.connected)
         let link = CoreBluetoothOmronLink(peripheral: p)
         link.setOnTraffic(onTraffic)
         // Enabling RX notify starts OS bonding on a new device; the iOS pairing prompt can show here.
@@ -34,25 +47,31 @@ public enum OmronDeviceSync {
         var session = OmronSession(link: link, model: model)
         session.keyProgrammingRetryDelay = keyRetryDelay
         try await session.programKey(key)
-        return await syncClocks(p, session: session, model: model, now: now, tolerance: 0, writeOmronClock: writeOmronClock)
+        onStep?(.paired)
+        let clock = await syncClocks(p, session: session, model: model, now: now, tolerance: 0, writeOmronClock: writeOmronClock)
+        onStep?(.clockChecked)
+        return clock
     }
 
     /// Normal read: unlock, read every user's memory, then check both clocks and resync a clock that is more than
     /// `clockTolerance` seconds off. Records are returned even if the clock step fails (see `clock.errors`).
     public static func read(_ p: BLEPeripheral, model: OmronModel, key: [UInt8], now: LocalDateTime,
-                            writeOmronClock: Bool, clockTolerance: Int = 60,
+                            writeOmronClock: Bool, clockTolerance: Int = 60, onStep: StepHandler? = nil,
                             onTraffic: CoreBluetoothOmronLink.TrafficHandler? = nil)
         async throws -> OmronSyncResult {
         _ = try await p.discoverAll()
+        onStep?(.connected)
         let link = CoreBluetoothOmronLink(peripheral: p)
         link.setOnTraffic(onTraffic)
         try await link.enableUnlockNotifications()
         let session = OmronSession(link: link, model: model)
         try await session.unlock(key)
+        onStep?(.unlocked)
         try await link.enableRXNotifications()
-        let users = try await session.readAllRecords()
+        let users = try await session.readAllRecords { done, total in onStep?(.reading(done: done, total: total)) }
         let clock = await syncClocks(p, session: session, model: model, now: now, tolerance: clockTolerance,
                                      writeOmronClock: writeOmronClock)
+        onStep?(.clockChecked)
         return OmronSyncResult(users: users, clock: clock)
     }
 

@@ -98,8 +98,8 @@ public struct OmronSession: Sendable {
         guard reply.statusByte == 0 else { throw OmronSessionError.deviceStatus(reply.statusByte) }
     }
 
-    /// Reads `size` bytes in blocks of `model.readBlockSize` bytes.
-    public func readMemory(address: Int, size: Int) async throws -> [UInt8] {
+    /// Reads `size` bytes in blocks of `model.readBlockSize` bytes. `afterBlock` gets the bytes read so far.
+    public func readMemory(address: Int, size: Int, afterBlock: ((Int) -> Void)? = nil) async throws -> [UInt8] {
         var out: [UInt8] = []
         var offset = 0
         while offset < size {
@@ -112,17 +112,24 @@ public struct OmronSession: Sendable {
             }
             out += reply.data
             offset += blockSize
+            afterBlock?(offset)
         }
         return out
     }
 
     /// Reads the full ring buffer of every user. Call after `unlock`. Starts and ends the session.
     /// With `setClockTo`, also sets the device clock in the same session (if the model supports it), as the vendor app does.
-    public func readAllRecords(setClockTo now: LocalDateTime? = nil) async throws -> [OmronUserRecords] {
+    /// `progress` gets (records read, total records) after each block, over all users.
+    public func readAllRecords(setClockTo now: LocalDateTime? = nil,
+                               progress: ((_ done: Int, _ total: Int) -> Void)? = nil) async throws -> [OmronUserRecords] {
         try await startSession()
         var result: [OmronUserRecords] = []
+        let total = model.recordsPerUser * model.userStartAddresses.count
         for (index, start) in model.userStartAddresses.enumerated() {
-            let raw = try await readMemory(address: start, size: model.recordsPerUser * OmronModel.recordSize)
+            let before = index * model.recordsPerUser
+            let raw = try await readMemory(address: start, size: model.recordsPerUser * OmronModel.recordSize) { bytes in
+                progress?(before + bytes / OmronModel.recordSize, total)
+            }
             result.append(Self.decodeRingBuffer(raw, user: index + 1, layout: model.layout))
         }
         if let now, model.supportsTimeSync { try await writeClock(now) }

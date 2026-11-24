@@ -266,6 +266,19 @@ final class FakeOmronDevice: OmronLink, @unchecked Sendable {
         }
     }
 
+    @Test func readAllRecordsReportsProgressPerBlock() async throws {
+        let device = FakeOmronDevice()
+        let model = OmronModel.hem7600T
+        let progress = ProgressLog()
+        _ = try await OmronSession(link: device, model: model).readAllRecords { done, total in progress.add(done, total) }
+        let steps = progress.values
+        // 1400 bytes in 56-byte blocks = 25 steps, counted in records (100 per user).
+        #expect(steps.count == 25)
+        #expect(steps.first?.total == 100)
+        #expect(steps.last?.done == 100)
+        #expect(steps.map(\.done) == steps.map(\.done).sorted())
+    }
+
     @Test func endSessionErrorStatusThrows() async throws {
         let device = FakeOmronDevice()
         device.endStatus = 3
@@ -289,4 +302,9 @@ final class FakeOmronDevice: OmronLink, @unchecked Sendable {
         #expect(data == (0..<100).map { UInt8($0) })
         #expect(device.log == ["0100@0100/56", "0100@0138/44"])
     }
+}
+
+final class ProgressLog: @unchecked Sendable {
+    private(set) var values: [(done: Int, total: Int)] = []
+    func add(_ done: Int, _ total: Int) { values.append((done, total)) }
 }

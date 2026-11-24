@@ -1,0 +1,44 @@
+name: OBloodPressure
+options:
+  bundleIdPrefix: com.dreamteammobile
+  deploymentTarget:
+    iOS: "17.0"
+packages:
+  BPKit:
+    path: ../BPKit
+settings:
+  base:
+    DEVELOPMENT_TEAM: 
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  OBloodPressure:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    dependencies:
+      - package: BPKit
+        product: BPKit
+      - package: BPKit
+        product: BPKitBLE
+    entitlements:
+      path: Sources/OBloodPressure.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: OBloodPressure
+        NSBluetoothAlwaysUsageDescription: OBloodPressure connects to your blood pressure monitor to copy your readings.
+        NSHealthUpdateUsageDescription: OBloodPressure saves your blood pressure and pulse readings to Apple Health, only if you turn this on.
+        NSHealthShareUsageDescription: OBloodPressure checks which readings it already saved to Apple Health.
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight, UIInterfaceOrientationPortraitUpsideDown]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dreamteammobile.obloodpressure
+        TARGETED_DEVICE_FAMILY: "1,2"
