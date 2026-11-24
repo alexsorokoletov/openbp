@@ -24,13 +24,15 @@ public enum OmronGATT {
 /// `OmronLink` over CoreBluetooth. Joins RX chunks, resends on timeout.
 public final class CoreBluetoothOmronLink: OmronLink, @unchecked Sendable {
     public enum Direction: String, Sendable { case tx = ">", rx = "<" }
+    /// Raw traffic callback: direction, channel name, bytes. Called on the BLE queue.
+    public typealias TrafficHandler = (Direction, String, [UInt8]) -> Void
 
     public let peripheral: BLEPeripheral
     public var frameTimeout: TimeInterval = 1.0
     public var frameAttempts = 5
     public var unlockTimeout: TimeInterval = 10
     /// Read and written only on the BLE queue. Use `setOnTraffic`.
-    private var onTraffic: ((Direction, String, [UInt8]) -> Void)?
+    private var onTraffic: TrafficHandler?
 
     private var assembler = OmronFrameAssembler()
     private var pendingFrame: Pending<OmronFrame>?
@@ -47,7 +49,7 @@ public final class CoreBluetoothOmronLink: OmronLink, @unchecked Sendable {
     }
 
     /// Raw traffic log, called on the BLE queue. Use it to record capture fixtures.
-    public func setOnTraffic(_ handler: ((Direction, String, [UInt8]) -> Void)?) {
+    public func setOnTraffic(_ handler: TrafficHandler?) {
         peripheral.queue.sync { onTraffic = handler }
     }
 

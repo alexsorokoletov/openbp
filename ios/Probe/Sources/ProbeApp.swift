@@ -190,19 +190,13 @@ final class ProbeModel {
     func pair(_ d: DiscoveredPeripheral) async {
         let omronModel = self.omronModel(for: d.id)
         await run("Pair \(omronModel.id)", on: d) { p in
-            _ = try await p.discoverAll()
-            let link = self.makeLink(p)
-            self.append("enable RX notify (iOS pairing dialog may show: accept it)")
-            try await link.enableRXNotifications()
-            try await link.enableUnlockNotifications()
-            var session = OmronSession(link: link, model: omronModel)
-            session.keyProgrammingRetryDelay = .seconds(1)
-            try await session.programKey(self.key)
+            self.append("pairing (iOS pairing dialog may show: accept it)")
+            let clock = try await OmronDeviceSync.pair(p, model: omronModel, key: self.key, now: Self.localNow(),
+                                                       writeOmronClock: self.detectedModel(for: d.id) != nil,
+                                                       onTraffic: self.trafficLogger)
             self.markPaired(d.id)
             self.append("PAIRED. The -P- on the device should change to a square.")
-            // Setup: set the clock now, so the first measurement already gets a real time.
-            await self.syncStandardClock(p)
-            await self.syncOmronClock(session, model: omronModel, deviceID: d.id)
+            self.log(clock)
         }
     }
 
@@ -212,19 +206,35 @@ final class ProbeModel {
             append("WARNING: this device was not paired from this app. Read will fail until you Pair (-P- mode).")
         }
         await run("Read \(omronModel.id)", on: d) { p in
-            _ = try await p.discoverAll()
-            let (_, session) = try await self.unlockedSession(p, model: omronModel)
             self.usersByDevice[d.id] = nil
-            let users = try await session.readAllRecords()
-            self.usersByDevice[d.id] = users
-            for u in users {
+            let result = try await OmronDeviceSync.read(p, model: omronModel, key: self.key, now: Self.localNow(),
+                                                        writeOmronClock: self.detectedModel(for: d.id) != nil,
+                                                        clockTolerance: Self.clockTolerance, onTraffic: self.trafficLogger)
+            self.usersByDevice[d.id] = result.users
+            for u in result.users {
                 self.append("user \(u.user): \(u.records.count) records, \(u.rejected.count) rejected")
                 for r in u.rejected { self.append("  rejected \(r.hex)") }
                 self.append("  raw \(u.raw.hex)")
             }
-            // After the records are safe: check the clock and resync if it is off.
-            await self.syncOmronClock(session, model: omronModel, deviceID: d.id)
+            self.log(result.clock)
         }
+    }
+
+    private func log(_ clock: ClockReport) {
+        if let o = clock.omron {
+            let before = o.before?.description ?? "invalid / not set"
+            append(o.wrote ? "clock (Omron): was \(before) → set" : "clock (Omron): \(before), not written")
+        }
+        if let s = clock.standardBefore {
+            append("clock (0x2A2B): was \(s)" + (clock.standardWrote ? " → set" : ", OK"))
+        } else if clock.standardWrote {
+            append("clock (0x2A2B): was invalid → set")
+        }
+        for e in clock.errors { append("clock ERROR: \(e)") }
+    }
+
+    private var trafficLogger: CoreBluetoothOmronLink.TrafficHandler {
+        { [weak self] dir, ch, bytes in self?.appendFromQueue("\(dir.rawValue) \(ch) \(bytes.hex)") }
     }
 
     /// Starts listening, or stops a running listen.
@@ -495,19 +505,13 @@ struct DeviceRow: View {
                     }
                 }
                 .foregroundStyle(model.isYours(device) ? Color.primary : Color.secondary)
-                .frame(width: 36)
+                .fixedSize()
                 VStack(alignment: .leading, spacing: 4) {
                     Text(model.title(for: device)).font(.headline)
-                    HStack(spacing: 6) {
-                        if let m = model.detectedModel(for: device.id) {
-                            Text(m.isWrist ? "Wrist" : "Upper arm").font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                        }
-                        if model.pairedDevices.contains(device.id) {
-                            Badge(text: "Paired", systemImage: "checkmark.circle.fill", color: .green)
-                        }
-                        if device.serviceUUIDs.contains(where: { $0.uppercased() == StandardBLS.serviceUUID }) {
-                            Badge(text: "Standard BP", systemImage: "checkmark.seal", color: .blue)
-                        }
+                    // One line when it fits, else one item per line (large text sizes).
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) { badges }
+                        VStack(alignment: .leading, spacing: 2) { badges }
                     }
                     if model.showDetails {
                         Text(details).font(.caption2.monospaced()).foregroundStyle(.secondary)
@@ -516,6 +520,18 @@ struct DeviceRow: View {
                 Spacer()
                 SignalBars(rssi: device.rssi)
             }
+        }
+    }
+
+    @ViewBuilder private var badges: some View {
+        if let m = model.detectedModel(for: device.id) {
+            Text(m.isWrist ? "Wrist" : "Upper arm").font(.caption.weight(.medium)).foregroundStyle(.secondary)
+        }
+        if model.pairedDevices.contains(device.id) {
+            Badge(text: "Paired", systemImage: "checkmark.circle.fill", color: .green)
+        }
+        if device.serviceUUIDs.contains(where: { $0.uppercased() == StandardBLS.serviceUUID }) {
+            Badge(text: "Standard BP", systemImage: "checkmark.seal", color: .blue)
         }
     }
 
@@ -544,7 +560,8 @@ struct MonitorTypeIcon: View {
             if isWrist {
                 WristMonitorGlyph(size: size)
             } else {
-                Image(systemName: armSymbol).font(.system(size: size * 0.8))
+                // The cuff symbol is wider than tall: fit it inside the square so it never pushes the row.
+                Image(systemName: armSymbol).resizable().scaledToFit().padding(size * 0.06)
             }
         }
         .frame(width: size, height: size)
@@ -562,7 +579,7 @@ struct WristMonitorGlyph: View {
     let size: CGFloat
     var body: some View {
         ZStack {
-            Image(systemName: "hand.raised").font(.system(size: size * 0.72)).offset(y: -size * 0.16)
+            Image(systemName: "hand.raised").font(.system(size: size * 0.66)).offset(y: -size * 0.13)
             RoundedRectangle(cornerRadius: size * 0.09)
                 .fill(.background)
                 .overlay(RoundedRectangle(cornerRadius: size * 0.09).stroke(lineWidth: size * 0.06))

@@ -22,10 +22,20 @@ public enum OmronSessionError: Error, Equatable {
     case timeSyncNotSupported
 }
 
+/// One decoded record with its memory slot and raw bytes (the raw bytes identify it when the clock was stopped).
+public struct OmronEntry: Equatable, Sendable {
+    public var record: OmronRecord
+    public var slot: Int
+    public var raw: [UInt8]
+}
+
 /// Records for one user slot, plus what could not be decoded.
 public struct OmronUserRecords: Equatable, Sendable {
     public var user: Int
-    public var records: [OmronRecord]
+    /// Sorted by time, like `entries`.
+    public var records: [OmronRecord] { entries.map(\.record) }
+    /// Decoded records with slot and raw bytes, sorted by time.
+    public var entries: [OmronEntry]
     /// Raw 14-byte slots that did not decode (for example an invalid date).
     public var rejected: [[UInt8]]
     /// The full raw ring buffer, for capture fixtures.
@@ -142,6 +152,10 @@ public struct OmronSession: Sendable {
         /// The device clock before the check. Nil if it was not a valid date.
         public var before: LocalDateTime?
         public var wrote: Bool
+        public init(before: LocalDateTime?, wrote: Bool) {
+            self.before = before
+            self.wrote = wrote
+        }
     }
 
     /// Reads the device clock and sets it to `now` when it is invalid or more than `tolerance` seconds off.
@@ -177,19 +191,21 @@ public struct OmronSession: Sendable {
     }
 
     static func decodeRingBuffer(_ raw: [UInt8], user: Int, layout: OmronRecordLayout) -> OmronUserRecords {
-        var records: [OmronRecord] = []
+        var entries: [OmronEntry] = []
         var rejected: [[UInt8]] = []
-        for slotStart in stride(from: 0, to: raw.count, by: OmronModel.recordSize) {
-            let slot = Array(raw[slotStart..<min(slotStart + OmronModel.recordSize, raw.count)])
+        for (slot, slotStart) in stride(from: 0, to: raw.count, by: OmronModel.recordSize).enumerated() {
+            let bytes = Array(raw[slotStart..<min(slotStart + OmronModel.recordSize, raw.count)])
             do {
-                if let record = try OmronRecordDecoder.decode(slot, layout: layout) { records.append(record) }
+                if let record = try OmronRecordDecoder.decode(bytes, layout: layout) {
+                    entries.append(OmronEntry(record: record, slot: slot, raw: bytes))
+                }
             } catch {
-                rejected.append(slot)
+                rejected.append(bytes)
             }
         }
-        // Slot order is not time order (ring buffer).
-        records.sort { $0.timestamp < $1.timestamp }
-        return OmronUserRecords(user: user, records: records, rejected: rejected, raw: raw)
+        // Slot order is not time order (ring buffer). Equal times keep slot order.
+        entries.sort { ($0.record.timestamp, $0.slot) < ($1.record.timestamp, $1.slot) }
+        return OmronUserRecords(user: user, entries: entries, rejected: rejected, raw: raw)
     }
 
     private func expect(_ reply: OmronFrame, type: UInt16, address: Int? = nil) throws {

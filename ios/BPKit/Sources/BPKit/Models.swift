@@ -1,7 +1,7 @@
 // Copyright 2026 openbp contributors. SPDX-License-Identifier: Apache-2.0
 
 /// A wall-clock date and time from a device. Devices store no time zone.
-public struct LocalDateTime: Hashable, Sendable, Comparable, CustomStringConvertible {
+public struct LocalDateTime: Hashable, Sendable, Comparable, Codable, CustomStringConvertible {
     public var year, month, day, hour, minute, second: Int
 
     public init(year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Int) {
