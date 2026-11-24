@@ -65,6 +65,15 @@ struct BPRangeBarChart: View {
                             width: .fixed(8))
                         .foregroundStyle(p.category.color.opacity(selected == nil || selected?.id == p.id ? 1 : 0.35))
                         .clipShape(Capsule())
+                    // Few bars: the numbers are printed on them, no tap needed.
+                    if showValues || selected?.id == p.id {
+                        PointMark(x: .value("Time", p.date), y: .value("Top", p.systolic))
+                            .symbolSize(0)
+                            .annotation(position: .top, spacing: 2) { valueLabel(p.systolic) }
+                        PointMark(x: .value("Time", p.date), y: .value("Bottom", p.diastolic))
+                            .symbolSize(0)
+                            .annotation(position: .bottom, spacing: 2) { valueLabel(p.diastolic) }
+                    }
                 }
             }
             .chartXScale(domain: from...to)
@@ -76,18 +85,38 @@ struct BPRangeBarChart: View {
                 AxisValueLabel(format: .dateTime.month(.defaultDigits).day())
             } }
             .chartYAxisLabel("mmHg")
-            .chartXSelection(value: $selectedDate)
+            // A plain tap selects the nearest bar (in a scroll view, the chart's own selection needs a long press).
+            .chartOverlay { proxy in
+                GeometryReader { geo in
+                    Rectangle().fill(.clear).contentShape(Rectangle())
+                        .gesture(SpatialTapGesture().onEnded { tap in
+                            guard let plot = proxy.plotFrame else { return }
+                            let x = tap.location.x - geo[plot].origin.x
+                            guard let date: Date = proxy.value(atX: x) else { return }
+                            let nearest = points.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
+                            selectedDate = nearest?.id == selected?.id ? nil : nearest?.date
+                        })
+                }
+            }
             .frame(minHeight: height)
             .accessibilityLabel("Blood pressure over time, one bar per measurement from bottom to top number")
             Group {
                 if let p = selected {
                     Text("\(p.systolic) / \(p.diastolic) · \(p.category.title) · \(p.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().hour().minute()))")
-                } else {
+                } else if !showValues {
                     Text("Tap a bar to see its numbers.").foregroundStyle(.secondary)
                 }
             }
             .font(.body.weight(.semibold))
         }
+    }
+
+    private var showValues: Bool { points.count <= 8 }
+
+    private func valueLabel(_ value: Int) -> some View {
+        // Capped: at accessibility sizes the numbers would cover each other and the axis (tap still shows them large).
+        Text("\(value)").font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(.primary)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     private func guide(_ value: Int) -> some ChartContent {

@@ -460,10 +460,12 @@ func insightMeasurements(_ points: [ChartPoint]) -> [Insights.Measurement] {
 
 struct ChartScreen: View {
     @Environment(AppModel.self) private var model
-    @State private var days = 7
+    /// Nil until the screen opens: then 3D, 7D or 30D depending on the last measurement.
+    @State private var chosenDays: Int?
     @State private var selected: BPCategory?
     @State private var pdfURL: URL?
 
+    private var days: Int { chosenDays ?? 7 }
     private var to: Date { .now }
     private var from: Date { Calendar.current.date(byAdding: .day, value: -days, to: to) ?? to }
     private var previousFrom: Date { Calendar.current.date(byAdding: .day, value: -days, to: from) ?? from }
@@ -474,7 +476,7 @@ struct ChartScreen: View {
         let insights = Insights.compute(insightMeasurements(points), previous: insightMeasurements(previous), zone: .current)
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Picker("Period", selection: $days) {
+                Picker("Period", selection: Binding(get: { days }, set: { chosenDays = $0 })) {
                     Text("1D").tag(1)
                     Text("3D").tag(3)
                     Text("7D").tag(7)
@@ -505,6 +507,11 @@ struct ChartScreen: View {
             .padding()
         }
         .navigationTitle("Chart")
+        .onAppear {
+            if chosenDays == nil {
+                chosenDays = ChartPeriod.defaultDays(lastMeasurement: model.chartPoints(from: .distantPast).last?.date, now: .now)
+            }
+        }
         .task(id: "\(days)-\(points.count)") {
             pdfURL = ReportPDF.make(points: points, insights: insights, home: model.homeAverage(), from: from, to: to, days: days)
         }
