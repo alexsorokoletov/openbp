@@ -125,6 +125,23 @@
       }
     },
     {
+      "name": "bits 16-17 are not part of the year",
+      "hex": "4d5dda461d09028b000000000000",
+      "expected": {
+        "systolic": 118,
+        "diastolic": 77,
+        "pulse": 70,
+        "year": 2026,
+        "month": 7,
+        "day": 8,
+        "hour": 9,
+        "minute": 10,
+        "second": 11,
+        "bodyMovement": 0,
+        "irregularHeartbeat": 0
+      }
+    },
+    {
       "name": "second 63 clamps to 59",
       "hex": "4f611a4014c7023f000000000000",
       "expected": {

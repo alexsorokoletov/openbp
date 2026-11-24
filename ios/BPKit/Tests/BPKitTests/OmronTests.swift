@@ -6,6 +6,7 @@ import Testing
     static let layouts: [(String, OmronRecordLayout)] = [
         ("omron/records-layout-a.json", .a),
         ("omron/records-layout-b.json", .b),
+        ("omron/records-layout-c.json", .c),
     ]
 
     @Test(arguments: layouts.map(\.0))
@@ -127,5 +128,47 @@ import Testing
             #expect(got == c.expected.map { OmronMemoryRead(address: $0.address, size: $0.size) },
                     "next=\(c.nextWriteSlot) unread=\(c.unread)")
         }
+    }
+}
+
+// Ground truth: protocol/captures/hem-6320t-bp654/ringbuffer-user1.hex (real BP654 memory layout, readings redacted, 100 records).
+@Suite struct OmronCaptureTests {
+    @Test func decodesRealHEM6320TRingBuffer() throws {
+        let url = Fixtures.root.deletingLastPathComponent().appendingPathComponent("captures/hem-6320t-bp654/ringbuffer-user1.hex")
+        let raw = bytes(hex: try String(contentsOf: url, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines))
+        let user = OmronSession.decodeRingBuffer(raw, user: 1, layout: OmronModel.hem6320T.layout)
+        #expect(user.records.count == 100)
+        #expect(user.rejected.isEmpty)
+        for r in user.records {
+            // Physical limits, not "normal": the capture's readings are made up (protocol/tools/redact_captures.py).
+            #expect((60...260).contains(r.systolic) && (30...160).contains(r.diastolic) && (30...200).contains(r.pulse),
+                    "implausible \(r)")
+            #expect(r.systolic > r.diastolic)
+        }
+        // Slot 0, decoded by layout C (not yet compared with the device display).
+        let slot0 = try #require(try OmronRecordDecoder.decode(Array(raw[0..<14]), layout: .c))
+        #expect((slot0.systolic, slot0.diastolic, slot0.pulse) == (110, 70, 60))
+    }
+}
+
+@Suite struct OmronModelDetectionTests {
+    // Ground truth: protocol/captures/README.md
+    @Test(arguments: [
+        ("BLEsmart_00000119AA0119000001", "HEM-6320T"),
+        ("BLEsmart_0000011FAA011F000001", "HEM-7600T"),
+        ("blesmart_0000011faa011f000001", "HEM-7600T"),
+    ])
+    func detectsKnownCodes(name: String, modelID: String) {
+        #expect(OmronModel.detect(advertisedName: name)?.id == modelID)
+    }
+
+    @Test(arguments: ["BLEsmart_00000999AABBCCDDEEFF", "BLEsmart_", "Living Room TV", ""])
+    func unknownNamesGiveNil(name: String) {
+        #expect(OmronModel.detect(advertisedName: name) == nil)
+    }
+
+    @Test func modelCodeIsParsed() {
+        #expect(OmronModel.modelCode(advertisedName: "BLEsmart_00000119AA0119000001") == "0119")
+        #expect(OmronModel.modelCode(advertisedName: "Other") == nil)
     }
 }

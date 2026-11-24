@@ -1,0 +1,38 @@
+20:59:49 == GATT dump on BLEsmart_0000011FAA011F000001 0000011F rssi -42 services ["ECBE3980-C9A2-11E1-B1BD-0002A5D5C51B", "1810"]
+20:59:49 waiting up to 60 s for the device: short-press its Bluetooth button now
+21:00:02 connected
+21:00:02 service 180A
+21:00:02   char 2A23 [read]
+21:00:02   char 2A24 [read]
+21:00:02   char 2A25 [read]
+21:00:02   char 2A26 [read]
+21:00:02   char 2A27 [read]
+21:00:02   char 2A28 [read]
+21:00:02   char 2A29 [read]
+21:00:02   char 2A2A [read]
+21:00:02 service ECBE3980-C9A2-11E1-B1BD-0002A5D5C51B
+21:00:02   char B305B680-AEE7-11E1-A730-0002A5D5C51B [read,write,writeNoResp,notify]
+21:00:02   char DB5B55E0-AEE7-11E1-965E-0002A5D5C51B [write,writeNoResp]
+21:00:02   char E0B8A060-AEE7-11E1-92F4-0002A5D5C51B [write,writeNoResp]
+21:00:02   char 0AE12B00-AEE8-11E1-A192-0002A5D5C51B [write,writeNoResp]
+21:00:02   char 10E1BA60-AEE8-11E1-89E5-0002A5D5C51B [write,writeNoResp]
+21:00:02   char 49123040-AEE8-11E1-A74D-0002A5D5C51B [read,notify]
+21:00:02   char 4D0BF320-AEE8-11E1-A0D9-0002A5D5C51B [read,notify]
+21:00:02   char 5128CE60-AEE8-11E1-B84B-0002A5D5C51B [read,notify]
+21:00:02   char 560F1420-AEE8-11E1-8184-0002A5D5C51B [read,notify]
+21:00:02   char 8858EB40-AEE8-11E1-BB67-0002A5D5C51B [notify]
+21:00:02 service 1810
+21:00:02   char 2A35 [indicate]
+21:00:02   char 2A49 [read]
+21:00:02 service 180F
+21:00:02   char 2A19 [read,notify]
+21:00:02 service 1805
+21:00:02   char 2A2B [read,write,notify]
+21:00:02 MANUFACTURER: OMRONHEALTHCARE
+21:00:02 MODEL: BP7000
+21:00:02 SERIAL: 
+21:00:02 HARDWARE: 0000000000000100
+21:00:03 FIRMWARE: D.00.7FA-12
+21:00:03 SOFTWARE: 0000000000000102
+21:00:03 GATT dump done: 5 services
+21:00:03 disconnected

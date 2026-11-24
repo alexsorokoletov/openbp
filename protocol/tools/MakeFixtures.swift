@@ -66,7 +66,7 @@ func putBits(_ bytes: inout [UInt8], _ first: Int, _ last: Int, _ value: UInt64)
     }
 }
 
-enum Layout { case a, b }
+enum Layout { case a, b, c }
 
 struct Reading {
     var systolic, diastolic, pulse, year, month, day, hour, minute, second: Int
@@ -89,6 +89,10 @@ func omronRecord(_ layout: Layout, _ r: Reading, rawSecond: Int? = nil,
     switch layout {
     case .a:
         putBits(&b, 16, 23, UInt64(r.year - 2000))
+        putBits(&b, 32, 32, UInt64(r.bodyMovement))
+        putBits(&b, 33, 33, UInt64(r.irregularHeartbeat))
+    case .c:
+        putBits(&b, 18, 23, UInt64(r.year - 2000))
         putBits(&b, 32, 32, UInt64(r.bodyMovement))
         putBits(&b, 33, 33, UInt64(r.irregularHeartbeat))
     case .b:
@@ -131,6 +135,9 @@ func recordCases(_ layout: Layout) -> JSON {
     ok("both flags", rec(150, 95, 101, 2024, 2, 29, 21, 5, 0, mov: 1, ihb: 1))
     ok("unknown bits set are ignored", rec(120, 80, 60, 2026, 3, 4, 5, 6, 7),
        extraBits: [(48, 51, 0xF), (64, 71, 0x03), (72, 111, (UInt64(1) << 40) - 1)])
+    if layout != .a {
+        ok("bits 16-17 are not part of the year", rec(118, 77, 70, 2026, 7, 8, 9, 10, 11), extraBits: [(16, 17, 0x3)])
+    }
     ok("second 63 clamps to 59", rec(122, 79, 64, 2026, 5, 6, 7, 8, 59), rawSecond: 63)
     cases.append(obj(("name", "empty slot"), ("hex", .string([UInt8](repeating: 0xFF, count: 14).hex)),
                      ("expected", nil), ("empty", true)))
@@ -265,6 +272,7 @@ func write(_ path: String, _ pairs: [(String, JSON)]) throws {
 
 try write("omron/records-layout-a.json", [("models", ["HEM-7600T"]), ("cases", recordCases(.a))])
 try write("omron/records-layout-b.json", [("models", ["HEM-6232T"]), ("cases", recordCases(.b))])
+try write("omron/records-layout-c.json", [("models", ["HEM-6320T"]), ("cases", recordCases(.c))])
 try write("omron/frames.json", frameCases())
 try write("omron/ring-buffer.json", [("cases", ringCases())])
 try write("bls/measurements.json", [("cases", blsCases())])

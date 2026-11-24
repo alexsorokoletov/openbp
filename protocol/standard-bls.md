@@ -73,6 +73,15 @@ The decoder must return "no value" for these. It must not return a number.
 
 kPa to mmHg: multiply by 7.50062. Store mmHg, rounded to the nearest integer.
 
-## Unknowns
+## Device support (from captures)
 
-- We do not know yet if HEM-7600T and HEM-6232T have service 0x1810. Do a GATT dump on the real devices and write the result here.
+| Model | 0x1810 | 0x1805 Current Time |
+|---|---|---|
+| HEM-7600T (BP7000) | yes | yes (write) |
+| HEM-6320T (BP654) | no | no |
+
+See [captures/README.md](captures/README.md).
+
+## Current Time (0x1805 / 0x2A2B)
+
+Write 10 bytes to set the device clock: year (u16 LE), month, day, hours, minutes, seconds, day of week (1 = Monday … 7 = Sunday), fractions256 (0), adjust reason (0x01 = manual update). Set it before you read, so that new measurements get a valid timestamp.

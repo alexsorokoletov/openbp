@@ -23,6 +23,23 @@ public struct LocalDateTime: Hashable, Sendable, Comparable, CustomStringConvert
         }
     }
 
+    /// Seconds from `other` to `self` (positive if `self` is later). Gregorian, no time zone.
+    public func seconds(since other: LocalDateTime) -> Int {
+        secondsSinceEpoch - other.secondsSinceEpoch
+    }
+
+    /// Seconds since 1970-01-01T00:00:00 (proleptic Gregorian, no zone).
+    var secondsSinceEpoch: Int {
+        // Days from civil date: Howard Hinnant's algorithm.
+        let y = month <= 2 ? year - 1 : year
+        let era = (y >= 0 ? y : y - 399) / 400
+        let yearOfEra = y - era * 400
+        let dayOfYear = (153 * (month + (month > 2 ? -3 : 9)) + 2) / 5 + day - 1
+        let dayOfEra = yearOfEra * 365 + yearOfEra / 4 - yearOfEra / 100 + dayOfYear
+        let days = era * 146_097 + dayOfEra - 719_468
+        return days * 86_400 + hour * 3_600 + minute * 60 + second
+    }
+
     private var key: [Int] { [year, month, day, hour, minute, second] }
     public static func < (l: Self, r: Self) -> Bool { l.key.lexicographicallyPrecedes(r.key) }
 

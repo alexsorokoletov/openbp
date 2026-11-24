@@ -16,6 +16,8 @@ public enum OmronRecordLayout: Sendable {
     case a
     /// HEM-6232T
     case b
+    /// HEM-6320T: as A, but the year is bits 18-23 only
+    case c
 }
 
 public enum OmronRecordError: Error, Equatable {
@@ -32,18 +34,52 @@ public struct OmronModel: Sendable, Equatable {
     public var settingsWriteAddress: Int
     public var layout: OmronRecordLayout
     public var supportsTimeSync: Bool
+    public var readBlockSize = maxReadBlockSize
+    /// Where the cuff goes. Only for display.
+    public var isWrist = false
 
     public static let recordSize = 14
-    public static let readBlockSize = 0x38
+    /// The largest read that fits in one 64-byte reply frame.
+    public static let maxReadBlockSize = 0x38
 
     public static let hem7600T = OmronModel(
-        id: "HEM-7600T", marketingNames: ["Evolv", "BP7000"], userStartAddresses: [0x02AC], recordsPerUser: 100,
+        id: "HEM-7600T", marketingNames: ["BP7000", "Evolv"], userStartAddresses: [0x02AC], recordsPerUser: 100,
         settingsReadAddress: 0x0260, settingsWriteAddress: 0x0286, layout: .a, supportsTimeSync: true)
     public static let hem6232T = OmronModel(
-        id: "HEM-6232T", marketingNames: ["RS7 Intelli IT", "BP654"], userStartAddresses: [0x02E8, 0x0860],
+        id: "HEM-6232T", marketingNames: ["RS7 Intelli IT"], userStartAddresses: [0x02E8, 0x0860],
         recordsPerUser: 100, settingsReadAddress: 0x0260, settingsWriteAddress: 0x02A4, layout: .b,
-        supportsTimeSync: false)
-    public static let all = [hem7600T, hem6232T]
+        supportsTimeSync: false, isWrist: true)
+    /// Values from hass-omron (MIT); BP654 is HEM-6320T-Z there. Unverified on our device.
+    public static let hem6320T = OmronModel(
+        id: "HEM-6320T", marketingNames: ["BP654", "7 Series Wrist"], userStartAddresses: [0x0370],
+        recordsPerUser: 100, settingsReadAddress: 0x0F74, settingsWriteAddress: 0x0F9A, layout: .c,
+        supportsTimeSync: true, readBlockSize: 0x2C, isWrist: true)
+    public static let all = [hem7600T, hem6232T, hem6320T]
+
+    // MARK: Detection (protocol/omron.md "Model detection")
+
+    /// Model codes seen in `BLEsmart_0000<code>…` names. Ground truth: protocol/captures/README.md.
+    public static let knownModelCodes: [String: OmronModel] = ["0119": hem6320T, "011F": hem7600T]
+
+    /// The 4-digit model code from an advertised name like `BLEsmart_00000119AA0119000001`.
+    public static func modelCode(advertisedName: String) -> String? {
+        let prefix = "BLESMART_0000"
+        let upper = advertisedName.uppercased()
+        guard upper.hasPrefix(prefix) else { return nil }
+        let code = upper.dropFirst(prefix.count).prefix(4)
+        guard code.count == 4, code.allSatisfy(\.isHexDigit) else { return nil }
+        return String(code)
+    }
+
+    public static func detect(advertisedName: String) -> OmronModel? {
+        modelCode(advertisedName: advertisedName).flatMap { knownModelCodes[$0] }
+    }
+
+    /// A name for people, for example "Omron BP7000".
+    public var displayName: String {
+        let extra = marketingNames.dropFirst().first.map { " (\($0))" } ?? ""
+        return "Omron " + (marketingNames.first ?? id) + extra
+    }
 }
 
 public enum OmronRecordDecoder {
@@ -63,6 +99,9 @@ public enum OmronRecordDecoder {
         case .b:
             year = 2000 + bits(18, 23)
             (movement, irregular) = (bits(33, 33) == 1, bits(32, 32) == 1)
+        case .c:
+            year = 2000 + bits(18, 23)
+            (movement, irregular) = (bits(32, 32) == 1, bits(33, 33) == 1)
         }
         let timestamp = LocalDateTime(year: year, month: bits(34, 37), day: bits(38, 42), hour: bits(43, 47),
                                       minute: bits(52, 57), second: min(bits(58, 63), 59))
@@ -108,7 +147,7 @@ public enum OmronCommand {
     public static func endSession() -> [UInt8] { frame(type: 0x0F00, address: 0, length: 0) }
 
     public static func read(address: Int, size: Int) -> [UInt8] {
-        precondition((1...OmronModel.readBlockSize).contains(size), "read size \(size) out of range")
+        precondition((1...OmronModel.maxReadBlockSize).contains(size), "read size \(size) out of range")
         return frame(type: 0x0100, address: address, length: size)
     }
 

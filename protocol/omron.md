@@ -9,9 +9,16 @@ Newer models (for example HEM-7188T M2+ Connect, HEM-7196T M4 Connect AFib) encr
 | Model | Sold as | Users × records | User 1 start | User 2 start | Settings read | Settings write | Record layout |
 |---|---|---|---|---|---|---|---|
 | HEM-7600T | Evolv, BP7000 | 1 × 100 | 0x02AC | — | 0x0260 | 0x0286 | Layout A |
-| HEM-6232T | RS7 Intelli IT, BP654 (**unverified**) | 2 × 100 | 0x02E8 | 0x0860 | 0x0260 | 0x02A4 | Layout B |
+| HEM-6232T | RS7 Intelli IT | 2 × 100 | 0x02E8 | 0x0860 | 0x0260 | 0x02A4 | Layout B |
+| HEM-6320T (-Z) | BP654 (7 Series Wrist) | 1 × 100 | 0x0370 | — | 0x0F74 | 0x0F9A | Layout C |
 
-Record size is 14 bytes for both. Read block size is 0x38 (56) bytes (4 records).
+Record size is 14 bytes. Read block size: 0x38 (56) bytes for HEM-7600T and HEM-6232T, 0x2C (44) bytes for HEM-6320T.
+
+HEM-6320T values come from [hass-omron](https://github.com/eigger/hass-omron) (MIT), `device_catalog.py` and `model_aliases.py` (BP654 → HEM-6320T-Z). **Unverified** on our device.
+
+## Model detection
+
+The advertised name is `BLEsmart_0000` + a 4-digit model code + a device ID. Known codes (from [captures](captures/README.md)): `0119` = HEM-6320T, `011F` = HEM-7600T. For an unknown code, ask the user for the model.
 
 ## GATT
 
@@ -179,6 +186,17 @@ Same as layout A, with these differences:
 | 18–23 | Year − 2000 |
 | 32 | Irregular heartbeat (swapped with A) |
 | 33 | Body movement (swapped with A) |
+
+### Layout C (HEM-6320T)
+
+Same as layout A, with this difference:
+
+| Bits | Field |
+|---|---|
+| 16–17 | Unknown (not part of the year) |
+| 18–23 | Year − 2000 |
+
+hass-omron calls this layout "classic vital 14 bitpacked" and also uses it for HEM-7322T. It also reads bits 48–49 as measurement position and bit 51 as cuff fit (**unverified**).
 
 ### Validation
 

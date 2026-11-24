@@ -13,25 +13,29 @@ import Testing
                 continue
             }
             let e = try #require(c.expected)
-            let m = try StandardBLS.decodeMeasurement(raw)
-            #expect(m.unit.rawValue == e.unit, "\(c.name) unit")
-            #expect(m.systolic == e.systolic, "\(c.name) systolic")
-            #expect(m.diastolic == e.diastolic, "\(c.name) diastolic")
-            #expect(m.meanArterialPressure == e.map, "\(c.name) map")
-            #expect(m.timestamp?.description == e.timestamp, "\(c.name) timestamp")
-            #expect(m.pulse == e.pulse, "\(c.name) pulse")
-            #expect(m.userID == e.userId, "\(c.name) userID")
-            if let s = e.status {
-                let got = try #require(m.status, "\(c.name) status")
-                #expect(got.bodyMovement == s.bodyMovement, "\(c.name)")
-                #expect(got.cuffTooLoose == s.cuffTooLoose, "\(c.name)")
-                #expect(got.irregularPulse == s.irregularPulse, "\(c.name)")
-                #expect(got.improperPosition == s.improperPosition, "\(c.name)")
-                #expect(got.pulseRange.rawValue == s.pulseRange, "\(c.name)")
-            } else {
-                #expect(m.status == nil, "\(c.name) status")
-            }
+            #expect(try StandardBLS.decodeMeasurement(raw) == Self.measurement(e), "\(c.name)")
         }
+    }
+
+    /// Fixture JSON → the value the decoder must return. One comparison per case keeps type-checking fast.
+    static func measurement(_ e: BLSFixtures.Expected) -> BLSMeasurement {
+        var status: BLSMeasurementStatus?
+        if let s = e.status {
+            status = BLSMeasurementStatus(bodyMovement: s.bodyMovement, cuffTooLoose: s.cuffTooLoose,
+                                          irregularPulse: s.irregularPulse,
+                                          pulseRange: PulseRange(rawValue: s.pulseRange) ?? .reserved,
+                                          improperPosition: s.improperPosition)
+        }
+        let timestamp = e.timestamp.map(Self.parseTimestamp)
+        return BLSMeasurement(unit: PressureUnit(rawValue: e.unit) ?? .mmHg, systolic: e.systolic,
+                              diastolic: e.diastolic, meanArterialPressure: e.map, timestamp: timestamp,
+                              pulse: e.pulse, userID: e.userId, status: status)
+    }
+
+    /// `2026-11-23T08:15:42` → LocalDateTime
+    static func parseTimestamp(_ text: String) -> LocalDateTime {
+        let n = text.split(whereSeparator: { "-T:".contains($0) }).map { Int($0)! }
+        return LocalDateTime(year: n[0], month: n[1], day: n[2], hour: n[3], minute: n[4], second: n[5])
     }
 
     @Test func nanSystolicThrows() {

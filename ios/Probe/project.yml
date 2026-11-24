@@ -1,0 +1,37 @@
+name: OpenBPProbe
+options:
+  bundleIdPrefix: com.dreamteammobile.openbp
+  deploymentTarget:
+    iOS: "17.0"
+packages:
+  BPKit:
+    path: ../BPKit
+settings:
+  base:
+    DEVELOPMENT_TEAM: 
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  OpenBPProbe:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    dependencies:
+      - package: BPKit
+        product: BPKit
+      - package: BPKit
+        product: BPKitBLE
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: BP Probe
+        NSBluetoothAlwaysUsageDescription: BP Probe connects to your blood pressure monitor to read your measurements.
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight, UIInterfaceOrientationPortraitUpsideDown]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dreamteammobile.openbp.probe
+        TARGETED_DEVICE_FAMILY: "1,2"

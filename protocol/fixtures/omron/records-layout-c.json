@@ -1,0 +1,186 @@
+{
+  "source": "synthetic",
+  "note": "Made by protocol/tools/MakeFixtures.swift from the spec. Not a device capture.",
+  "models": [
+    "HEM-6320T"
+  ],
+  "cases": [
+    {
+      "name": "typical",
+      "hex": "52671a432ee803ea000000000000",
+      "expected": {
+        "systolic": 128,
+        "diastolic": 82,
+        "pulse": 67,
+        "year": 2026,
+        "month": 11,
+        "day": 23,
+        "hour": 8,
+        "minute": 15,
+        "second": 42,
+        "bodyMovement": 0,
+        "irregularHeartbeat": 0
+      }
+    },
+    {
+      "name": "min systolic offset",
+      "hex": "28001a2804200000000000000000",
+      "expected": {
+        "systolic": 25,
+        "diastolic": 40,
+        "pulse": 40,
+        "year": 2026,
+        "month": 1,
+        "day": 1,
+        "hour": 0,
+        "minute": 0,
+        "second": 0,
+        "bodyMovement": 0,
+        "irregularHeartbeat": 0
+      }
+    },
+    {
+      "name": "max systolic",
+      "hex": "c8ff1ac833f70efb000000000000",
+      "expected": {
+        "systolic": 280,
+        "diastolic": 200,
+        "pulse": 200,
+        "year": 2026,
+        "month": 12,
+        "day": 31,
+        "hour": 23,
+        "minute": 59,
+        "second": 59,
+        "bodyMovement": 0,
+        "irregularHeartbeat": 0
+      }
+    },
+    {
+      "name": "movement flag",
+      "hex": "586e194899ec0785000000000000",
+      "expected": {
+        "systolic": 135,
+        "diastolic": 88,
+        "pulse": 72,
+        "year": 2025,
+        "month": 6,
+        "day": 15,
+        "hour": 12,
+        "minute": 30,
+        "second": 5,
+        "bodyMovement": 1,
+        "irregularHeartbeat": 0
+      }
+    },
+    {
+      "name": "irregular heartbeat flag",
+      "hex": "5a74195f59ec07c5000000000000",
+      "expected": {
+        "systolic": 141,
+        "diastolic": 90,
+        "pulse": 95,
+        "year": 2025,
+        "month": 6,
+        "day": 15,
+        "hour": 12,
+        "minute": 31,
+        "second": 5,
+        "bodyMovement": 0,
+        "irregularHeartbeat": 1
+      }
+    },
+    {
+      "name": "both flags",
+      "hex": "5f7d1865cbb50140000000000000",
+      "expected": {
+        "systolic": 150,
+        "diastolic": 95,
+        "pulse": 101,
+        "year": 2024,
+        "month": 2,
+        "day": 29,
+        "hour": 21,
+        "minute": 5,
+        "second": 0,
+        "bodyMovement": 1,
+        "irregularHeartbeat": 1
+      }
+    },
+    {
+      "name": "unknown bits set are ignored",
+      "hex": "505f1a3c0c85f18703ffffffffff",
+      "expected": {
+        "systolic": 120,
+        "diastolic": 80,
+        "pulse": 60,
+        "year": 2026,
+        "month": 3,
+        "day": 4,
+        "hour": 5,
+        "minute": 6,
+        "second": 7,
+        "bodyMovement": 0,
+        "irregularHeartbeat": 0
+      }
+    },
+    {
+      "name": "bits 16-17 are not part of the year",
+      "hex": "4d5dda461d09028b000000000000",
+      "expected": {
+        "systolic": 118,
+        "diastolic": 77,
+        "pulse": 70,
+        "year": 2026,
+        "month": 7,
+        "day": 8,
+        "hour": 9,
+        "minute": 10,
+        "second": 11,
+        "bodyMovement": 0,
+        "irregularHeartbeat": 0
+      }
+    },
+    {
+      "name": "second 63 clamps to 59",
+      "hex": "4f611a4014c7023f000000000000",
+      "expected": {
+        "systolic": 122,
+        "diastolic": 79,
+        "pulse": 64,
+        "year": 2026,
+        "month": 5,
+        "day": 6,
+        "hour": 7,
+        "minute": 8,
+        "second": 59,
+        "bodyMovement": 0,
+        "irregularHeartbeat": 0
+      }
+    },
+    {
+      "name": "empty slot",
+      "hex": "ffffffffffffffffffffffffffff",
+      "expected": null,
+      "empty": true
+    },
+    {
+      "name": "invalid month is rejected",
+      "hex": "505f1a3c34200000000000000000",
+      "expected": null,
+      "invalid": true
+    },
+    {
+      "name": "invalid day is rejected",
+      "hex": "505f1a3c0bc00000000000000000",
+      "expected": null,
+      "invalid": true
+    },
+    {
+      "name": "invalid hour is rejected",
+      "hex": "505f1a3c08780000000000000000",
+      "expected": null,
+      "invalid": true
+    }
+  ]
+}
