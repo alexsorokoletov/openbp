@@ -13,7 +13,8 @@ Status: early work. Not a medical device. The app shows the values that the moni
 | Path | Contents |
 |---|---|
 | `protocol/` | Protocol specs and byte-level test fixtures. iOS and Android use the same fixtures. |
-| `ios/` | `BPKit` Swift package (BLE + drivers) and the SwiftUI app. |
+| `ios/BPKit` | Swift package: protocol decoders, framing, read plans. Run `swift test` in this folder. |
+| `ios/` | SwiftUI app (planned). |
 | `android/` | Kotlin library and app (planned). |
 | `docs/` | Plan and design notes. |
 
