@@ -17,6 +17,7 @@ public struct MeasurementSession: Hashable, Sendable {
     }
 
     public static let gap = 10 * 60
+    public static var gapMinutes: Int { gap / 60 }
 
     public var readings: [Reading]
 

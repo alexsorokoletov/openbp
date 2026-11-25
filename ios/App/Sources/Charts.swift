@@ -7,17 +7,6 @@ import SwiftUI
 // MARK: - Charts
 
 extension BPCategory {
-    var title: String { name }
-
-    var range: String {
-        switch self {
-        case .normal: "below 120 and below 80"
-        case .elevated: "120–129 and below 80"
-        case .stage1: "130–139 or 80–89"
-        case .stage2: "140 or higher, or 90 or higher"
-        }
-    }
-
     var color: Color {
         switch self {
         case .normal: .green
@@ -28,93 +17,95 @@ extension BPCategory {
     }
 }
 
-/// One measurement on a chart: the clean average of a session at its time.
-struct ChartPoint: Identifiable {
-    let id: String
-    let date: Date
-    let systolic: Int
-    let diastolic: Int
-    var category: BPCategory { BPCategory(systolic: systolic, diastolic: diastolic) }
-}
-
 // MARK: - Option A: range bars over time
 
 /// One vertical bar per measurement, from the bottom number to the top number, colored by category.
-/// Dashed guide lines at 120 / 130 (top) and 80 (bottom). Tap a bar: "128/82 · Stage 1 · Nov 21, 7:00 AM"
-/// (the category is also in words, not only in color).
+/// Dashed guide lines at 120 / 130 (top) and 80 (bottom). Few, well-spaced bars have their numbers printed on them.
+/// Tap a bar: its numbers large, its category in words (not only in color) and its time.
 struct BPRangeBarChart: View {
-    let points: [ChartPoint]
+    let points: [ChartMeasurement]
     let from: Date
     let to: Date
-    @State private var selectedDate: Date?
+    /// False in the PDF: no tapping, no tap hint.
+    var interactive = true
+    @State private var selectedID: String?
     @ScaledMetric(relativeTo: .body) private var height: CGFloat = 260
 
-    private var selected: ChartPoint? {
-        guard let selectedDate else { return nil }
-        return points.min { abs($0.date.timeIntervalSince(selectedDate)) < abs($1.date.timeIntervalSince(selectedDate)) }
-    }
+    /// Room for a 3-digit number on a bar at its largest size (caption, capped at xxxLarge).
+    private static let labelWidth: CGFloat = 32
+    /// Y-axis labels and the "mmHg" title, left out of the plot width.
+    private static let axisWidth: CGFloat = 48
 
     var body: some View {
+        let selected = points.first { $0.id == selectedID }
         VStack(alignment: .leading, spacing: 8) {
-            Chart {
-                guide(130)
-                guide(120)
-                guide(80)
-                ForEach(points) { p in
-                    BarMark(x: .value("Time", p.date), yStart: .value("Bottom", p.diastolic), yEnd: .value("Top", p.systolic),
-                            width: .fixed(8))
-                        .foregroundStyle(p.category.color.opacity(selected == nil || selected?.id == p.id ? 1 : 0.35))
-                        .clipShape(Capsule())
-                    // Few bars: the numbers are printed on them, no tap needed.
-                    if showValues || selected?.id == p.id {
-                        PointMark(x: .value("Time", p.date), y: .value("Top", p.systolic))
-                            .symbolSize(0)
-                            .annotation(position: .top, spacing: 2) { valueLabel(p.systolic) }
-                        PointMark(x: .value("Time", p.date), y: .value("Bottom", p.diastolic))
-                            .symbolSize(0)
-                            .annotation(position: .bottom, spacing: 2) { valueLabel(p.diastolic) }
-                    }
-                }
+            GeometryReader { geo in
+                let plotWidth = max(geo.size.width - Self.axisWidth, 1)
+                let showValues = ChartPeriod.showsValues(points.map(\.date), from: from, to: to,
+                                                         minGapFraction: Self.labelWidth / plotWidth)
+                chart(selected: selected, showValues: showValues)
             }
-            .chartXScale(domain: from...to)
-            .chartYScale(domain: 50...180)
-            // Guide values on the axis, outside the plot: labels never sit on top of the bars.
-            .chartYAxis { AxisMarks(values: [50, 80, 120, 130, 160]) }
-            .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { _ in
-                AxisGridLine()
-                AxisValueLabel(format: .dateTime.month(.defaultDigits).day())
-            } }
-            .chartYAxisLabel("mmHg")
-            // A plain tap selects the nearest bar (in a scroll view, the chart's own selection needs a long press).
-            .chartOverlay { proxy in
-                GeometryReader { geo in
-                    Rectangle().fill(.clear).contentShape(Rectangle())
-                        .gesture(SpatialTapGesture().onEnded { tap in
-                            guard let plot = proxy.plotFrame else { return }
-                            let x = tap.location.x - geo[plot].origin.x
-                            guard let date: Date = proxy.value(atX: x) else { return }
-                            let nearest = points.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
-                            selectedDate = nearest?.id == selected?.id ? nil : nearest?.date
-                        })
-                }
-            }
-            .frame(minHeight: height)
+            .frame(height: height)
             .accessibilityLabel("Blood pressure over time, one bar per measurement from bottom to top number")
-            Group {
-                if let p = selected {
-                    Text("\(p.systolic) / \(p.diastolic) · \(p.category.title) · \(p.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().hour().minute()))")
-                } else if !showValues {
-                    Text("Tap a bar to see its numbers.").foregroundStyle(.secondary)
+            if let p = selected {
+                VStack(alignment: .leading, spacing: 4) {
+                    ReadingNumbers(systolic: p.systolic, diastolic: p.diastolic, pulse: nil)
+                    Text("\(p.category.name) · \(p.date.formatted(.measurementTime))").font(.body.weight(.semibold))
                 }
+                .accessibilityElement(children: .combine)
+            } else if interactive {
+                Text("Tap a bar to see its numbers, category and time.").font(.body).foregroundStyle(.secondary)
             }
-            .font(.body.weight(.semibold))
         }
     }
 
-    private var showValues: Bool { points.count <= 8 }
+    private func chart(selected: ChartMeasurement?, showValues: Bool) -> some View {
+        Chart {
+            guide(130)
+            guide(120)
+            guide(80)
+            ForEach(points) { p in
+                BarMark(x: .value("Time", p.date), yStart: .value("Bottom", p.diastolic), yEnd: .value("Top", p.systolic),
+                        width: .fixed(8))
+                    .foregroundStyle(p.category.color.opacity(selected == nil || selected?.id == p.id ? 1 : 0.35))
+                    .clipShape(Capsule())
+                // Numbers on the bars when they fit; once a bar is tapped, only on that bar.
+                if selected.map({ $0.id == p.id }) ?? showValues {
+                    PointMark(x: .value("Time", p.date), y: .value("Top", p.systolic))
+                        .symbolSize(0)
+                        .annotation(position: .top, spacing: 2) { valueLabel(p.systolic) }
+                    PointMark(x: .value("Time", p.date), y: .value("Bottom", p.diastolic))
+                        .symbolSize(0)
+                        .annotation(position: .bottom, spacing: 2) { valueLabel(p.diastolic) }
+                }
+            }
+        }
+        .chartXScale(domain: from...to)
+        .chartYScale(domain: 50...180)
+        // Guide values on the axis, outside the plot: labels never sit on top of the bars.
+        .chartYAxis { AxisMarks(values: [50, 80, 120, 130, 160]) }
+        .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { _ in
+            AxisGridLine()
+            AxisValueLabel(format: .dateTime.month(.defaultDigits).day())
+        } }
+        .chartYAxisLabel("mmHg")
+        // A plain tap selects the nearest bar (in a scroll view, the chart's own selection needs a long press).
+        .chartOverlay { proxy in
+            if interactive {
+                GeometryReader { geo in
+                    Rectangle().fill(.clear).contentShape(Rectangle())
+                        .gesture(SpatialTapGesture().onEnded { tap in
+                            guard let plot = proxy.plotFrame,
+                                  let date: Date = proxy.value(atX: tap.location.x - geo[plot].origin.x) else { return }
+                            selectedID = ChartPeriod.selection(afterTapAt: date, current: selectedID, in: points)
+                        })
+                }
+            }
+        }
+    }
 
     private func valueLabel(_ value: Int) -> some View {
-        // Capped: at accessibility sizes the numbers would cover each other and the axis (tap still shows them large).
+        // Capped: at accessibility sizes the numbers would cover each other and the axis (a tap shows them large).
         Text("\(value)").font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(.primary)
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
@@ -131,9 +122,13 @@ struct BPRangeBarChart: View {
 /// One bar split into categories (widths = share of measurements), labels in text under it.
 /// Tap a segment or a label: "Stage 1: 5 of 14 measurements (36%) · 9 outside".
 struct CategorySummaryBar: View {
-    let points: [ChartPoint]
-    @Binding var selected: BPCategory?
+    let points: [ChartMeasurement]
+    /// Nil in the PDF: no tapping.
+    let selected: Binding<BPCategory?>?
     @ScaledMetric(relativeTo: .body) private var barHeight: CGFloat = 36
+
+    private var current: BPCategory? { selected?.wrappedValue }
+    private func toggle(_ c: BPCategory) { selected?.wrappedValue = current == c ? nil : c }
 
     var body: some View {
         let stats = BPCategory.Stats(points.map(\.category))
@@ -143,31 +138,32 @@ struct CategorySummaryBar: View {
                 HStack(spacing: 2) {
                     ForEach(present, id: \.self) { c in
                         Rectangle()
-                            .fill(c.color.opacity(selected == nil || selected == c ? 1 : 0.3))
+                            .fill(c.color.opacity(current == nil || current == c ? 1 : 0.3))
                             .frame(width: max(4, geo.size.width * CGFloat(stats.count(c)) / CGFloat(max(stats.total, 1)) - 2))
-                            .onTapGesture { selected = selected == c ? nil : c }
+                            .onTapGesture { toggle(c) }
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 8))
             }
             .frame(height: barHeight)
             ForEach(BPCategory.allCases, id: \.self) { c in
-                Button {
-                    selected = selected == c ? nil : c
-                } label: {
-                    HStack(spacing: 10) {
-                        RoundedRectangle(cornerRadius: 3).fill(c.color).frame(width: 18, height: 18)
-                        Text(c.title).font(.body.weight(selected == c ? .bold : .regular))
-                        Spacer()
-                        Text("\(stats.percent(c))%").font(.body.weight(.semibold)).monospacedDigit()
-                    }
-                    .frame(minHeight: 44)
+                let row = HStack(spacing: 10) {
+                    RoundedRectangle(cornerRadius: 3).fill(c.color).frame(width: 18, height: 18)
+                    Text(c.name).font(.body.weight(current == c ? .bold : .regular))
+                    Spacer()
+                    Text("\(stats.percent(c))%").font(.body.weight(.semibold)).monospacedDigit()
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(c.title): \(stats.count(c)) of \(stats.total) measurements, \(stats.percent(c)) percent")
+                let label = "\(c.name): \(stats.count(c)) of \(stats.total) measurements, \(stats.percent(c)) percent"
+                if selected == nil {
+                    row.accessibilityElement(children: .ignore).accessibilityLabel(label)
+                } else {
+                    Button { toggle(c) } label: { row.frame(minHeight: 44) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(label)
+                }
             }
-            if let c = selected, stats.total > 0 {
-                Text("\(c.title): \(stats.count(c)) of \(stats.total) measurements (\(stats.percent(c))%) · \(stats.outside(c)) outside")
+            if let c = current, stats.total > 0 {
+                Text("\(c.name): \(stats.count(c)) of \(stats.total) measurements (\(stats.percent(c))%) · \(stats.outside(c)) outside")
                     .font(.title3.weight(.semibold))
             }
         }
@@ -182,18 +178,18 @@ struct HomeAverageBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Home average, last 7 days").font(.title3.bold())
+            Text("Home average, last \(HomeAverage.days) days").font(.title3.bold())
             if let r = result {
-                Text("\(r.overall.systolic) / \(r.overall.diastolic) mmHg")
-                    .font(.system(.largeTitle, design: .rounded).weight(.bold)).monospacedDigit()
+                ReadingNumbers(systolic: r.overall.systolic, diastolic: r.overall.diastolic, pulse: nil, large: true)
                 if let m = r.morning { Text("Morning \(m.systolic) / \(m.diastolic) · \(r.morningCount) readings").font(.body) }
                 if let e = r.evening { Text("Evening \(e.systolic) / \(e.diastolic) · \(r.eveningCount) readings").font(.body) }
                 Text("\(r.readingCount) readings on \(r.dayCount) days").font(.body).foregroundStyle(.secondary)
                 Text("Home thresholds: AHA/ACC 130/80 · ESH 135/85.").font(.subheadline)
-                Text("Average of all readings (ESH home BP schedule: 7 days, morning and evening, 2 readings each; day 1 kept). Not a diagnosis.")
+                Text("Average of all readings (ESH home BP schedule: \(HomeAverage.days) days, morning and evening, 2 readings each; day 1 kept). Not a diagnosis.")
                     .font(.footnote).foregroundStyle(.secondary)
             } else {
-                Text("Needs readings on at least 3 of the last 7 days (morning and evening).").font(.body)
+                Text("Needs readings on at least \(HomeAverage.minimumDays) of the last \(HomeAverage.days) days (morning and evening).")
+                    .font(.body)
             }
         }
         .accessibilityElement(children: .combine)

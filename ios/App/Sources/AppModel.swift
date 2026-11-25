@@ -527,11 +527,15 @@ final class AppModel {
     }
 
     /// All sessions of the owner's dated readings, newest first.
-    func sessions() -> [MeasurementSession] {
+    func sessions() -> [MeasurementSession] { datedSessions().sessions.reversed() }
+
+    /// The owner's dated sessions, oldest first, and the instant stored at import for each of their readings.
+    /// One fetch. Grouped and ordered by those instants, not by device wall times.
+    func datedSessions() -> (sessions: [MeasurementSession], instant: (Reading) -> Date?) {
         let rows = datedReadings()
-        // Group and order by the instants stored at import, not by device wall times.
         let instants = Dictionary(rows.compactMap { r in r.measuredAt.map { (r.storageKey, $0) } }, uniquingKeysWith: { a, _ in a })
-        return MeasurementSession.group(rows.map(\.reading)) { instants[$0.storageKey] }.reversed()
+        let instant: (Reading) -> Date? = { instants[$0.storageKey] }
+        return (MeasurementSession.group(rows.map(\.reading), instant: instant), instant)
     }
 
     func decision(for session: MeasurementSession) -> SessionDecision? {

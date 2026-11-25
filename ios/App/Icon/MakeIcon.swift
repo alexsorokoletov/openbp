@@ -3,21 +3,23 @@
 // Our own drawing (SF Symbols may not be used in app icons). Regenerate:
 //   swift ios/App/Icon/MakeIcon.swift ios/App/Sources/Assets.xcassets/AppIcon.appiconset
 // Writes AppIcon.png (light), AppIcon-dark.png, AppIcon-tinted.png: 1024×1024, opaque (no alpha).
+// Needs macOS 14+ and Xcode (SwiftUI ImageRenderer). Not part of the app target (outside Sources/).
 import SwiftUI
 import AppKit
 
 let coral = [Color(red: 1.00, green: 0.55, blue: 0.42), Color(red: 0.86, green: 0.16, blue: 0.43)]
 let ribbonText = Color(red: 0.90, green: 0.27, blue: 0.42)
-let pink = Color(red: 1.0, green: 0.86, blue: 0.86)
+/// Cuff shading: white and pink only (no gray).
+let shade = Color(red: 1.0, green: 0.78, blue: 0.80)
+/// The icon is drawn on a 1024 × 1024 canvas.
+let canvas: CGFloat = 1024
 
 /// Cuff with depth, white and pink only (no gray): body shaded left→right, the top opening tinted coral
 /// (you look into the cuff), soft shadow. Our own drawing, not an SF Symbol.
 struct DepthCuff: View {
-    var strong: Bool
     var body: some View {
         GeometryReader { g in
             let s = g.size.width
-            let shade = strong ? Color(red: 1.0, green: 0.78, blue: 0.80) : pink
             ZStack {
                 // Tube and bulb.
                 Path { p in
@@ -38,7 +40,7 @@ struct DepthCuff: View {
                     .fill(LinearGradient(colors: [.white, .white, shade], startPoint: .leading, endPoint: .trailing))
                     .frame(width: 0.58 * s, height: 0.50 * s)
                     .position(x: 0.50 * s, y: 0.44 * s)
-                    .shadow(color: .black.opacity(strong ? 0.22 : 0.14), radius: 0.03 * s, y: 0.02 * s)
+                    .shadow(color: .black.opacity(0.22), radius: 0.03 * s, y: 0.02 * s)
                 // Opening: coral, like the background seen through the cuff.
                 Ellipse()
                     .fill(LinearGradient(colors: [coral[0], coral[1]], startPoint: .topLeading, endPoint: .bottomTrailing))
@@ -70,8 +72,8 @@ struct CylinderBody: Shape {
     }
 }
 
+/// Top-right corner.
 struct CornerRibbon: View {
-    var topRight: Bool
     var body: some View {
         Text("OPEN")
             .font(.system(size: 124, weight: .black, design: .rounded))
@@ -80,17 +82,15 @@ struct CornerRibbon: View {
             .frame(width: 900, height: 172)
             .background(Color.white)
             .shadow(color: .black.opacity(0.18), radius: 12, y: 6)
-            .rotationEffect(.degrees(topRight ? 45 : -45))
-            .position(x: 1024 - 250, y: topRight ? 250 : 1024 - 250)
+            .rotationEffect(.degrees(45))
+            .position(x: canvas - 250, y: 250)
     }
 }
 
 enum Look { case light, dark, tinted }
 
 struct Icon: View {
-    var strong: Bool
-    var topRight: Bool
-    var look: Look = .light
+    var look: Look
     var body: some View {
         ZStack {
             switch look {
@@ -99,31 +99,36 @@ struct Icon: View {
                                        startPoint: .topLeading, endPoint: .bottomTrailing)
             case .tinted: Color.black
             }
-            DepthCuff(strong: strong).frame(width: 720, height: 720)
-                .offset(x: -90, y: topRight ? 70 : -70)
-            CornerRibbon(topRight: topRight)
+            DepthCuff().frame(width: 720, height: 720)
+                .offset(x: -90, y: 70)
+            CornerRibbon()
         }
-        .frame(width: 1024, height: 1024)
+        .frame(width: canvas, height: canvas)
         .clipped()
     }
 }
 
-
 /// Renders opaque (no alpha channel), as the App Store requires for the 1024 icon.
 @MainActor func opaquePNG(_ v: some View, _ url: URL, grayscale: Bool = false) {
-    let r = ImageRenderer(content: v.frame(width: 1024, height: 1024))
+    let r = ImageRenderer(content: v.frame(width: canvas, height: canvas))
     guard let cg = r.cgImage else { fatalError("render failed") }
     let space = grayscale ? CGColorSpaceCreateDeviceGray() : CGColorSpaceCreateDeviceRGB()
     let info = grayscale ? CGImageAlphaInfo.none.rawValue : CGImageAlphaInfo.noneSkipLast.rawValue
-    let ctx = CGContext(data: nil, width: 1024, height: 1024, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: info)!
-    ctx.draw(cg, in: CGRect(x: 0, y: 0, width: 1024, height: 1024))
+    let ctx = CGContext(data: nil, width: Int(canvas), height: Int(canvas), bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: info)!
+    ctx.draw(cg, in: CGRect(x: 0, y: 0, width: canvas, height: canvas))
     let rep = NSBitmapImageRep(cgImage: ctx.makeImage()!)
     try! rep.representation(using: .png, properties: [:])!.write(to: url)
 }
 
 MainActor.assumeIsolated {
+    var isDir: ObjCBool = false
+    guard CommandLine.arguments.count == 2, FileManager.default.fileExists(atPath: CommandLine.arguments[1], isDirectory: &isDir),
+          isDir.boolValue else {
+        print("usage: swift MakeIcon.swift <existing AppIcon.appiconset folder>")
+        exit(1)
+    }
     let dir = URL(fileURLWithPath: CommandLine.arguments[1])
-    opaquePNG(Icon(strong: true, topRight: true, look: .light), dir.appendingPathComponent("AppIcon.png"))
-    opaquePNG(Icon(strong: true, topRight: true, look: .dark), dir.appendingPathComponent("AppIcon-dark.png"))
-    opaquePNG(Icon(strong: true, topRight: true, look: .tinted), dir.appendingPathComponent("AppIcon-tinted.png"), grayscale: true)
+    opaquePNG(Icon(look: .light), dir.appendingPathComponent("AppIcon.png"))
+    opaquePNG(Icon(look: .dark), dir.appendingPathComponent("AppIcon-dark.png"))
+    opaquePNG(Icon(look: .tinted), dir.appendingPathComponent("AppIcon-tinted.png"), grayscale: true)
 }

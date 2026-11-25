@@ -233,7 +233,7 @@ struct ReadingRow: View {
         VStack(alignment: .leading, spacing: 6) {
             ReadingNumbers(systolic: reading.systolic, diastolic: reading.diastolic, pulse: reading.pulse)
             if let date = reading.measuredAt {
-                Text(date, format: .dateTime.weekday(.abbreviated).month(.abbreviated).day().hour().minute())
+                Text(date, format: .measurementTime)
                     .font(.body)
                     .foregroundStyle(.secondary)
             }

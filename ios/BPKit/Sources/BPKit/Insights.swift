@@ -3,7 +3,7 @@ import Foundation
 
 /// Plain-words observations about a period of measurements. Descriptive only: they never diagnose.
 public enum Insights {
-    public struct Measurement: Sendable, Equatable {
+    public struct Measurement: Sendable, Hashable {
         public var systolic: Int
         public var diastolic: Int
         public var at: Date

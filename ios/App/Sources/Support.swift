@@ -98,3 +98,8 @@ extension LocalDateTime {
         self.init(year: c.year!, month: c.month!, day: c.day!, hour: c.hour!, minute: c.minute!, second: c.second!)
     }
 }
+
+extension FormatStyle where Self == Date.FormatStyle {
+    /// "Mon, Nov 23, 8:14 PM": when a measurement was taken, in lists and details.
+    static var measurementTime: Date.FormatStyle { .dateTime.weekday(.abbreviated).month(.abbreviated).day().hour().minute() }
+}

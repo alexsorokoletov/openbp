@@ -43,3 +43,17 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.dreamteammobile.obloodpressure
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1,2"
+    scheme:
+      testTargets: [OBloodPressureTests]
+  OBloodPressureTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: OBloodPressure
+      - package: BPKit
+        product: BPKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dreamteammobile.obloodpressure.tests
+        GENERATE_INFOPLIST_FILE: YES
