@@ -42,7 +42,7 @@ final class ProbeModel {
     var deviceInfo: [UUID: String] = ProbeModel.loadMap("deviceInfo")
     /// Every log line is also written here. Pull it with:
     /// xcrun devicectl device copy from --device <id> --domain-type appDataContainer
-    ///   --domain-identifier com.dreamteammobile.openbp.probe --source Documents/probe.log --destination probe.log
+    ///   --domain-identifier <BUNDLE_ID_PREFIX>.openbp.probe --source Documents/probe.log --destination probe.log
     /// Read results per device, so one device never shows another device's records.
     var usersByDevice: [UUID: [OmronUserRecords]] = [:]
     /// Model chosen per device (the device does not report its model number). Stored in UserDefaults.

@@ -1,0 +1,7 @@
+// Build settings for the app and the probe. Put your own values in Local.xcconfig (git-ignored):
+//   cp ios/Config/Local.xcconfig.example ios/Config/Local.xcconfig
+// Without it, the app builds for the simulator. A real iPhone needs your team ID.
+DEVELOPMENT_TEAM =
+BUNDLE_ID_PREFIX = org.example
+
+#include? "Local.xcconfig"

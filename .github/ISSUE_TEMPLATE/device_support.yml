@@ -1,0 +1,34 @@
+name: Device support
+description: Ask for support of another blood pressure monitor, or report that one works.
+labels: [device]
+body:
+  - type: markdown
+    attributes:
+      value: "**Privacy:** do not attach raw logs or real readings. See CONTRIBUTING.md, \"Device captures\"."
+  - type: input
+    id: model
+    attributes:
+      label: Brand and model (from the label on the device)
+      placeholder: Omron HEM-7155T
+    validations:
+      required: true
+  - type: input
+    id: name
+    attributes:
+      label: Bluetooth name (replace the serial part with X)
+      placeholder: BLEsmart_0000XXXXXXXXXXXXXXXX
+  - type: dropdown
+    id: status
+    attributes:
+      label: What did you try?
+      options:
+        - Nothing yet, please add it
+        - It works with openbp
+        - It connects but readings are wrong or missing
+        - It does not connect
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
