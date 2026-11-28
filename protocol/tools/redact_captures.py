@@ -82,7 +82,16 @@ def sfloat(v: int) -> bytes:
     return bytes([v & 0xFF, (v >> 8) & 0x0F])
 
 
+def check_formats(lines):
+    """Every line must be in a known format, before anything is redacted (frame assembly skips lines)."""
+    for n, raw in enumerate(lines, 1):
+        line = raw.rstrip("\n")
+        if line.strip() and not any(p.match(line) for p in (HEADER, UNLOCK, BLS, CHUNK, SAFE)):
+            raise UnknownLine(f"line {n}: unknown format, not redacted: {line[:60]}")
+
+
 def redact_lines(lines):
+    check_formats(lines)
     out = list(lines)
     code = None
     serials = {}  # real 12-hex ID (lower) → fake (lower)
@@ -109,8 +118,6 @@ def redact_lines(lines):
             rest = re.sub(r"\d+/\d+ pulse \d+", f"{s}/{d} pulse {p}", b.group(3))
             line = b.group(1) + data.hex() + rest
         c = CHUNK.match(line)
-        if not (h or b or c or SAFE.match(line) or not line.strip()):
-            raise UnknownLine(f"line {i + 1}: unknown format, not redacted: {line[:60]}")
         if c and c.group(4) == "0":
             # Join the chunks of one frame (chunk 0 starts it; L = byte 0).
             idx = [i]
