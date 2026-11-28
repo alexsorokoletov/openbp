@@ -12,6 +12,9 @@ What changes (everything else, including byte layout and frame checksums, stays 
 - Readings: systolic, diastolic and pulse in Omron records (14-byte records in read-memory replies) and in
   standard BLS 0x2A35 indications become synthetic values; bytes 12–13 of each Omron record (unknown, may
   depend on the values) are scrambled. Times, flags and all other bytes are kept.
+
+Fails closed: a line in an unknown format, or a read-memory reply from a device whose ring buffer is not in
+RING, stops the tool with an error and writes nothing. Add the format or the model before you redact.
 """
 import re
 import sys
@@ -26,6 +29,16 @@ HEADER = re.compile(r"^(\S+ == .*? on BLEsmart_0000([0-9A-Fa-f]{4})[0-9A-Fa-f]{1
 UNLOCK = re.compile(r"^(\S+ > unlock 0[01])([0-9a-f]{32})$")
 CHUNK = re.compile(r"^(\S+ ([<>]) (tx|rx)(\d)) ([0-9a-f]+)$")
 BLS = re.compile(r"^(\S+ 2A35 )([0-9a-f]+)( → .*)$")
+# Lines with no readings and no keys. Everything else must match a pattern above, or the tool stops.
+SAFE = re.compile(
+    r"^\S+ (connected|disconnected|unlocked|indications on; .*|waiting up to \d+ s for the device.*"
+    r"|enable RX notify.*|PAIRED\..*|GATT dump done: .*|service [0-9A-F-]+|  char [0-9A-F-]+ \[[a-zA-Z,]*\]"
+    r"|(MANUFACTURER|MODEL|HARDWARE|FIRMWARE|SOFTWARE): .*|SERIAL: ?|user \d+: \d+ records, \d+ rejected"
+    r"|device clock: \S+, phone: \S+|[<>] unlock [0-9a-f]+)$")
+
+
+class UnknownLine(Exception):
+    pass
 
 
 def fake_id(code: str) -> str:
@@ -69,7 +82,16 @@ def sfloat(v: int) -> bytes:
     return bytes([v & 0xFF, (v >> 8) & 0x0F])
 
 
+def check_formats(lines):
+    """Every line must be in a known format, before anything is redacted (frame assembly skips lines)."""
+    for n, raw in enumerate(lines, 1):
+        line = raw.rstrip("\n")
+        if line.strip() and not any(p.match(line) for p in (HEADER, UNLOCK, BLS, CHUNK, SAFE)):
+            raise UnknownLine(f"line {n}: unknown format, not redacted: {line[:60]}")
+
+
 def redact_lines(lines):
+    check_formats(lines)
     out = list(lines)
     code = None
     serials = {}  # real 12-hex ID (lower) → fake (lower)
@@ -119,6 +141,8 @@ def redact_lines(lines):
             body = bytearray.fromhex(hexbody)
             # Read-memory reply inside a user ring buffer: collect whole records first (they span frames),
             # rewrite in the second pass.
+            if c.group(3) == "rx" and length > 8 and body[1:3] == b"\x81\x00" and code not in RING:
+                raise UnknownLine(f"line {i + 1}: read-memory reply from model code {code!r}, not in RING")
             if c.group(3) == "rx" and length > 8 and body[1:3] == b"\x81\x00" and code in RING:
                 for slot, off, k in ring_bytes(code, body):
                     RECORDS.setdefault((code, slot), bytearray(b"\xff" * OMRON_RECORD))[off] = body[6 + k]
@@ -185,7 +209,10 @@ def redact_text(path: str, text: str) -> str:
 if __name__ == "__main__":
     for path in sys.argv[1:]:
         with open(path) as f:
-            new = redact_text(path, f.read())
+            try:
+                new = redact_text(path, f.read())
+            except UnknownLine as e:
+                sys.exit(f"{path}: {e}")
         with open(path, "w") as f:
             f.write(new)
         print("redacted", path)
