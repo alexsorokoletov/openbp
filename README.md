@@ -1,5 +1,7 @@
 # openbp
 
+Your blood pressure readings belong to you. openbp reads your monitor over Bluetooth and saves the readings to Apple Health, with no manufacturer account and no cloud.
+
 Open, vendor-neutral apps for Bluetooth blood pressure monitors.
 
 - No vendor account. No cloud. The app does not collect, send or sell data.
