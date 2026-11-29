@@ -3,7 +3,12 @@
 # Checks the staged content (what will be committed), not the working tree.
 set -eu
 ROOT="$(git rev-parse --show-toplevel)"
-git diff --cached --name-only --diff-filter=ACMR | grep -q '\.swift$' || exit 0
+STAGED="$(git diff --cached --name-only --diff-filter=ACMR)"
+# Reminder only (never blocks): app UI changed, screenshots not in this commit.
+if echo "$STAGED" | grep -q '^ios/App/Sources/.*\.swift$' && ! echo "$STAGED" | grep -q '^docs/screenshots/'; then
+  echo "pre-commit: app UI code changed. If screens look different, run scripts/update-screenshots.sh"
+fi
+echo "$STAGED" | grep -q '\.swift$' || exit 0
 
 # Build a copy of the index in a temp folder: unstaged edits on disk cannot hide a broken commit.
 TMP="$(mktemp -d -t openbp-precommit)"

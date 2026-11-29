@@ -8,6 +8,13 @@ Open, vendor-neutral apps for Bluetooth blood pressure monitors.
 
 Status: early work. iOS app works with the devices below. Android is planned.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/demo-dark.png">
+  <img alt="OBloodPressure on iPhone: home, chart, review and save, all readings" src="docs/screenshots/demo-light.png">
+</picture>
+
+<sub>Sample data from the app's demo mode, not a real person. Update with <code>scripts/update-screenshots.sh</code>.</sub>
+
 > **Not a medical device.** The app shows the values that the monitor measured. It does not diagnose, and it does not give medical advice. Talk to your doctor about your readings.
 
 ## Privacy
@@ -36,7 +43,7 @@ Do you have another monitor? Open a "Device support" issue.
 | `ios/App` | OBloodPressure, the SwiftUI app. |
 | `ios/Probe` | BP Probe, a developer tool that records device traffic. |
 | `android/` | Kotlin library and app (planned). |
-| `docs/` | Plan and design notes. |
+| `docs/` | Plan, design notes and README screenshots. |
 
 ## Build
 

@@ -12,7 +12,7 @@ Thank you for your help. Bug reports, device captures and code are all welcome.
 - Clean room. Do not copy code from projects without a compatible license (for example omblepy has no license). You can use them as documentation only.
 - Protocol logic goes in `ios/BPKit` (pure Swift, no CoreBluetooth) and has tests. Run `swift test` in `ios/BPKit`.
 - UI: the users are often 40–80 years old. Support Dynamic Type up to the largest sizes, use 17 pt or larger text, plain words, and one primary action per screen. Check light and dark mode.
-- Keep a pull request small and about one thing. Explain what changed and how you tested it. UI changes need screenshots.
+- Keep a pull request small and about one thing. Explain what changed and how you tested it. UI changes need screenshots. When a screen in the README changes, run `scripts/update-screenshots.sh` (simulator, demo data) and commit `docs/screenshots/`.
 - The pre-commit hook in `.githooks/` checks slow Swift type-checking. Turn it on with `git config core.hooksPath .githooks`.
 
 ## Device captures
